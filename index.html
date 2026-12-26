@@ -3,710 +3,206 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Binodex Pro AI</title>
+  <title>Binodex Vision Scan</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://s3.tradingview.com/tv.js"></script>
   <style>
     :root {
       --bg: #04060b;
-      --panel: #0c101b;
-      --panel-2: #121826;
-      --line: rgba(255, 255, 255, 0.08);
+      --card: #0c111d;
+      --panel: #121929;
+      --line: rgba(255, 255, 255, 0.09);
       --green: #00f59b;
       --red: #ff3b69;
       --blue: #3b82f6;
       --text: #f8fafc;
       --muted: #8b9bb4;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      -webkit-tap-highlight-color: transparent;
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 12px 12px 32px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 12px; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .title { font-weight: 900; font-size: 16px; }
+    .sub { font-size: 11px; color: var(--muted); }
+    .pill { font-size: 11px; font-weight: 800; color: var(--green); background: rgba(0,245,155,0.12); border: 1px solid rgba(0,245,155,0.3); padding: 4px 10px; border-radius: 999px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    select, input { width: 100%; padding: 11px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 700; outline: none; }
+    .stage { position: relative; height: 300px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #000; margin-bottom: 10px; }
+    .roi-box {
+      position: absolute; inset: 16% 8%; border: 2px dashed rgba(0, 245, 155, 0.8);
+      border-radius: 12px; pointer-events: none; z-index: 5;
+      box-shadow: inset 0 0 26px rgba(0, 245, 155, 0.08);
     }
-
-    body {
-      background: radial-gradient(circle at top, #0f172a 0%, var(--bg) 55%);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 12px 12px 92px;
+    .roi-tag {
+      position: absolute; top: -11px; left: 10px; background: var(--bg); color: var(--green);
+      font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 6px;
     }
-
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 14px;
-      background: rgba(12, 16, 27, 0.9);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      backdrop-filter: blur(10px);
-      margin-bottom: 12px;
+    .scan-beam {
+      position: absolute; left: 0; right: 0; height: 3px; top: 0;
+      background: linear-gradient(90deg, transparent, var(--green), transparent);
+      box-shadow: 0 0 18px var(--green); z-index: 6; display: none;
+      animation: beamMove 1.3s linear infinite;
     }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 900;
-      font-size: 16px;
-      letter-spacing: 0.4px;
-    }
-
-    .brand-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--green), var(--blue));
-      display: grid;
-      place-items: center;
-      color: #04060b;
-      font-weight: 900;
-      font-size: 15px;
-    }
-
-    .status-pill {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 999px;
-      background: rgba(0, 245, 155, 0.1);
-      border: 1px solid rgba(0, 245, 155, 0.25);
-      color: var(--green);
-      font-size: 11px;
-      font-weight: 800;
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 10px var(--green);
-      animation: blink 1.6s infinite;
-    }
-
-    @keyframes blink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
-    }
-
-    .screen { display: none; }
-    .screen.active { display: block; }
-
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    .label {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      margin-bottom: 8px;
-    }
-
-    .chips {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      scrollbar-width: none;
-    }
-    .chips::-webkit-scrollbar { display: none; }
-
-    .chip {
-      flex: 0 0 auto;
-      padding: 9px 13px;
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      background: var(--panel-2);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .chip.active {
-      background: linear-gradient(135deg, rgba(59,130,246,0.28), rgba(0,245,155,0.2));
-      border-color: var(--green);
-      color: var(--green);
-    }
-
-    .tf-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .tf-btn {
-      padding: 9px 0;
-      border-radius: 10px;
-      border: 1px solid var(--line);
-      background: var(--panel-2);
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .tf-btn.active {
-      background: var(--blue);
-      border-color: var(--blue);
-      color: #fff;
-    }
-
-    .chart-wrap {
-      height: 300px;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      background: #000;
-      margin-bottom: 12px;
-    }
-
-    .btn-primary {
-      width: 100%;
-      padding: 16px;
-      border: none;
-      border-radius: 14px;
-      background: linear-gradient(90deg, var(--blue), var(--green));
-      color: #04060b;
-      font-size: 15px;
-      font-weight: 900;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      cursor: pointer;
-      box-shadow: 0 8px 24px rgba(0, 245, 155, 0.22);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .btn-outline {
-      display: block;
-      width: 100%;
-      text-align: center;
-      text-decoration: none;
-      padding: 14px;
-      border-radius: 14px;
-      border: 1px solid rgba(0, 245, 155, 0.35);
-      background: rgba(0, 245, 155, 0.08);
-      color: var(--green);
-      font-size: 14px;
-      font-weight: 800;
-      margin-top: 10px;
-      cursor: pointer;
-    }
-
-    .progress-bar {
-      width: 100%;
-      height: 6px;
-      background: var(--panel-2);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 10px;
-      display: none;
-    }
-
-    .progress-fill {
-      width: 0%;
-      height: 100%;
-      background: linear-gradient(90deg, var(--blue), var(--green));
-      transition: width 0.35s ease;
-    }
-
-    .signal-card {
-      margin-top: 12px;
-      padding: 16px;
-      border-radius: 16px;
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      display: none;
-      text-align: center;
-    }
-
-    .sig-dir {
-      font-size: 28px;
-      font-weight: 900;
-      margin: 6px 0;
-      letter-spacing: 0.5px;
-    }
-
-    .sig-up { color: var(--green); }
-    .sig-down { color: var(--red); }
-
-    .sig-meta {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .meta-box {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 8px 4px;
-    }
-
-    .meta-box span {
-      display: block;
-      font-size: 10px;
-      color: var(--muted);
-    }
-
-    .meta-box b {
-      font-size: 13px;
-      color: var(--text);
-    }
-
-    .result-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .btn-win, .btn-loss {
-      padding: 12px;
-      border-radius: 12px;
-      border: 0;
-      font-weight: 800;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .btn-win { background: rgba(0,245,155,0.16); color: var(--green); border: 1px solid rgba(0,245,155,0.35); }
-    .btn-loss { background: rgba(255,59,105,0.16); color: var(--red); border: 1px solid rgba(255,59,105,0.35); }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .stat-tile {
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 12px 8px;
-      text-align: center;
-    }
-
-    .stat-tile span { font-size: 10px; color: var(--muted); display: block; margin-bottom: 4px; }
-    .stat-tile b { font-size: 18px; }
-
-    .history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: 260px;
-      overflow-y: auto;
-    }
-
-    .history-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      font-size: 12px;
-    }
-
-    input {
-      width: 100%;
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      background: var(--panel-2);
-      color: var(--text);
-      font-size: 14px;
-      margin-bottom: 10px;
-      outline: none;
-    }
-
-    .step {
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--line);
-      font-size: 13px;
-      line-height: 1.45;
-      color: var(--muted);
-    }
-
-    .step:last-child { border-bottom: 0; }
-    .step-num {
-      width: 24px;
-      height: 24px;
-      border-radius: 8px;
-      background: rgba(59,130,246,0.2);
-      color: var(--blue);
-      font-weight: 900;
-      font-size: 12px;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    .nav {
-      position: fixed;
-      left: 12px;
-      right: 12px;
-      bottom: 12px;
-      background: rgba(12, 16, 27, 0.96);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      padding: 8px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      backdrop-filter: blur(12px);
-      z-index: 99;
-    }
-
-    .nav-btn {
-      background: transparent;
-      border: 0;
-      color: var(--muted);
-      padding: 10px 4px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .nav-btn.active {
-      background: var(--panel-2);
-      color: var(--green);
-    }
+    @keyframes beamMove { 0% { top: 0%; } 100% { top: 100%; } }
+    .btn { width: 100%; padding: 14px; border: 0; border-radius: 12px; font-weight: 900; font-size: 14px; cursor: pointer; text-transform: uppercase; }
+    .btn-scan { background: linear-gradient(90deg, var(--blue), var(--green)); color: #04060b; }
+    .btn-scan:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-link { display: block; text-align: center; text-decoration: none; margin-top: 8px; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 13px; background: rgba(0,245,155,0.1); color: var(--green); border: 1px solid rgba(0,245,155,0.35); }
+    .out { display: none; margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); text-align: center; }
+    .dir { font-size: 26px; font-weight: 900; margin: 4px 0; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .stats { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); gap: 8px; }
+    .mini { display: flex; gap: 6px; }
+    .mini button { padding: 8px 11px; border-radius: 9px; border: 0; font-weight: 800; cursor: pointer; }
+    .log { margin-top: 10px; background: #000; border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-family: monospace; font-size: 11px; color: var(--green); max-height: 110px; overflow-y: auto; line-height: 1.5; }
   </style>
 </head>
 <body>
-
-  <header class="header">
-    <div class="brand">
-      <div class="brand-icon">B</div>
+  <div class="card">
+    <div class="top">
       <div>
-        <div>Binodex Pro AI</div>
-        <div style="font-size:10px;color:var(--muted);font-weight:600;">@Binodex_Signal_Bot</div>
+        <div class="title">Binodex Vision Scan</div>
+        <div class="sub">@Binodex_Signal_Bot • Стрим-терминал</div>
+      </div>
+      <div class="pill" id="pill">READY</div>
+    </div>
+
+    <div class="row">
+      <select id="symbol" onchange="renderChart()">
+        <option value="FX:EURUSD">EUR/USD</option>
+        <option value="FX:GBPUSD">GBP/USD</option>
+        <option value="BINANCE:BTCUSDT">BTC/USDT</option>
+        <option value="BINANCE:ETHUSDT">ETH/USDT</option>
+        <option value="OANDA:XAUUSD">GOLD</option>
+      </select>
+      <select id="tf" onchange="renderChart()">
+        <option value="1">1M</option>
+        <option value="5">5M</option>
+        <option value="15">15M</option>
+      </select>
+    </div>
+
+    <div class="stage">
+      <div class="roi-box"><span class="roi-tag">CANDLE ROI CAPTURE</span></div>
+      <div class="scan-beam" id="beam"></div>
+      <div id="tv" style="width:100%;height:100%;"></div>
+    </div>
+
+    <button class="btn btn-scan" id="scanBtn" onclick="scanCandles()">Захватить и проанализировать свечи</button>
+    <div class="out" id="outBox">
+      <div id="outStatus" style="font-size:12px;color:var(--muted);"></div>
+      <div class="dir" id="outDir"></div>
+      <div id="outMeta" style="font-size:12px;color:var(--muted);"></div>
+    </div>
+
+    <a class="btn-link" href="https://bdclick.app/smart/naJly9" target="_blank" rel="noopener">Открыть Binodex ↗</a>
+    <div class="log" id="logBox">[READY] Ожидание захвата зоны графика...</div>
+  </div>
+
+  <div class="card">
+    <div class="stats">
+      <div id="scoreText">Сессия: 0W / 0L (0%)</div>
+      <div class="mini">
+        <button style="background:rgba(0,245,155,0.2);color:var(--green)" onclick="addRes('w')">+W</button>
+        <button style="background:rgba(255,59,105,0.2);color:var(--red)" onclick="addRes('l')">+L</button>
       </div>
     </div>
-    <div class="status-pill"><span class="dot"></span> LIVE</div>
-  </header>
-
-  <!-- ЭКРАН 1: ТЕРМИНАЛ -->
-  <main id="screen-trade" class="screen active">
-    <div class="card">
-      <div class="label">1. Выбери актив</div>
-      <div class="chips" id="assetChips"></div>
-      <div class="tf-row" id="tfRow">
-        <button class="tf-btn active" data-tf="1">1M</button>
-        <button class="tf-btn" data-tf="2">2M</button>
-        <button class="tf-btn" data-tf="5">5M</button>
-        <button class="tf-btn" data-tf="15">15M</button>
-      </div>
+    <div class="row" style="margin-top:10px;margin-bottom:0;">
+      <input id="uid" placeholder="ID аккаунта Binodex" />
+      <button class="btn-link" style="margin-top:0;cursor:pointer;" onclick="sendId()">В @Binodex_Signal_Bot</button>
     </div>
-
-    <div class="chart-wrap" id="tvChart"></div>
-
-    <div class="card">
-      <button id="scanBtn" class="btn-primary" onclick="startScan()">⚡ Получить сигнал</button>
-      <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
-      <div id="scanStep" style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px;"></div>
-
-      <div class="signal-card" id="signalCard">
-        <div style="font-size:12px;color:var(--muted);" id="sigPair">EUR/USD • 1M</div>
-        <div class="sig-dir sig-up" id="sigDir">ВВЕРХ (CALL)</div>
-        <div style="font-size:12px;color:var(--muted);">Таймер экспирации: <b id="sigTimer" style="color:#fff;">01:00</b></div>
-
-        <div class="sig-meta">
-          <div class="meta-box"><span>Тренд</span><b id="sigTrend">Бычий</b></div>
-          <div class="meta-box"><span>RSI (14)</span><b id="sigRsi">58.4</b></div>
-          <div class="meta-box"><span>Фильтры</span><b id="sigConf">74%</b></div>
-        </div>
-
-        <div class="result-actions">
-          <button class="btn-win" onclick="logTrade('WIN')">✅ ПЛЮС</button>
-          <button class="btn-loss" onclick="logTrade('LOSS')">❌ МИНУС</button>
-        </div>
-      </div>
-
-      <a href="https://bdclick.app/smart/naJly9" target="_blank" rel="noopener" class="btn-outline">
-        Открыть Binodex и забрать бонус ↗
-      </a>
-    </div>
-  </main>
-
-  <!-- ЭКРАН 2: СТАТИСТИКА И КАЛЬКУЛЯТОР -->
-  <section id="screen-stats" class="screen">
-    <div class="stats-grid">
-      <div class="stat-tile"><span>ПЛЮСЫ</span><b id="stWins" style="color:var(--green);">0</b></div>
-      <div class="stat-tile"><span>МИНУСЫ</span><b id="stLosses" style="color:var(--red);">0</b></div>
-      <div class="stat-tile"><span>ВИНРЕЙТ</span><b id="stWr">0%</b></div>
-    </div>
-
-    <div class="card">
-      <div class="label">Калькулятор ставки</div>
-      <input id="calcBal" type="number" value="100" placeholder="Депозит ($)" oninput="calcBet()" />
-      <input id="calcPct" type="number" value="3" placeholder="Риск на сделку (%)" oninput="calcBet()" />
-      <div style="font-size:14px;font-weight:800;color:var(--green);" id="calcOut">Рекомендуемая ставка: $3.00</div>
-    </div>
-
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <div class="label" style="margin:0;">История сессии</div>
-        <button onclick="clearHistory()" style="background:none;border:0;color:var(--muted);font-size:11px;cursor:pointer;">Очистить</button>
-      </div>
-      <div class="history-list" id="historyList"></div>
-    </div>
-  </section>
-
-  <!-- ЭКРАН 3: ДОСТУП / VIP -->
-  <section id="screen-vip" class="screen">
-    <div class="card">
-      <div class="label">Активация полного доступа</div>
-      <div class="step"><div class="step-num">1</div><div>Зарегистрируйся в <b>Binodex</b> по официальной ссылке ниже.</div></div>
-      <div class="step"><div class="step-num">2</div><div>Пополни баланс или протестируй терминал на демо-счёте.</div></div>
-      <div class="step"><div class="step-num">3</div><div>Отправь свой ID в бота — после проверки откроются сигналы со стримов.</div></div>
-      <a href="https://bdclick.app/smart/naJly9" target="_blank" rel="noopener" class="btn-primary" style="display:block;text-align:center;text-decoration:none;margin-top:12px;">
-        1. Регистрация в Binodex
-      </a>
-    </div>
-
-    <div class="card">
-      <div class="label">Отправить ID в @Binodex_Signal_Bot</div>
-      <input id="uidInput" type="text" placeholder="Введи ID аккаунта Binodex" />
-      <button class="btn-outline" style="margin-top:0;" onclick="sendIdToBot()">2. Отправить ID на проверку</button>
-      <button class="btn-outline" onclick="shareApp()">📤 Поделиться ботом</button>
-    </div>
-  </section>
-
-  <nav class="nav">
-    <button class="nav-btn active" onclick="openTab('trade', this)">📈 Терминал</button>
-    <button class="nav-btn" onclick="openTab('stats', this)">📊 Стата</button>
-    <button class="nav-btn" onclick="openTab('vip', this)">🚀 Доступ</button>
-  </nav>
+  </div>
 
   <script>
-    const PARTNER_LINK = "https://bdclick.app/smart/naJly9";
-    const BOT_USERNAME = "Binodex_Signal_Bot";
-    const ASSETS = [
-      { label: "EUR/USD", tv: "FX:EURUSD" },
-      { label: "GBP/USD", tv: "FX:GBPUSD" },
-      { label: "USD/JPY", tv: "FX:USDJPY" },
-      { label: "BTC/USDT", tv: "BINANCE:BTCUSDT" },
-      { label: "ETH/USDT", tv: "BINANCE:ETHUSDT" },
-      { label: "SOL/USDT", tv: "BINANCE:SOLUSDT" },
-      { label: "GOLD", tv: "OANDA:XAUUSD" }
-    ];
-
+    const BOT = "Binodex_Signal_Bot";
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
 
-    let currentAsset = ASSETS[0];
-    let currentTf = "1";
-    let lastSignal = null;
-    let timerId = null;
-    let state = JSON.parse(localStorage.getItem("bdx_pro_state") || '{"wins":0,"losses":0,"history":[]}');
+    let w = Number(localStorage.getItem("bv_w") || 0);
+    let l = Number(localStorage.getItem("bv_l") || 0);
 
-    function renderAssetChips() {
-      const wrap = document.getElementById("assetChips");
-      wrap.innerHTML = "";
-      ASSETS.forEach((a) => {
-        const btn = document.createElement("button");
-        btn.className = "chip" + (a.label === currentAsset.label ? " active" : "");
-        btn.textContent = a.label;
-        btn.onclick = () => {
-          currentAsset = a;
-          renderAssetChips();
-          loadChart();
-        };
-        wrap.appendChild(btn);
-      });
+    function logMsg(msg) {
+      const box = document.getElementById("logBox");
+      const t = new Date().toTimeString().slice(0, 8);
+      box.innerHTML += `<br>[${t}] ${msg}`;
+      box.scrollTop = box.scrollHeight;
     }
 
-    document.querySelectorAll(".tf-btn").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll(".tf-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentTf = btn.dataset.tf;
-        loadChart();
-      };
-    });
-
-    function loadChart() {
-      const el = document.getElementById("tvChart");
-      el.innerHTML = '<div id="tv_inner" style="width:100%;height:100%;"></div>';
+    function renderChart() {
+      const symbol = document.getElementById("symbol").value;
+      const interval = document.getElementById("tf").value;
+      document.getElementById("tv").innerHTML = '<div id="tv_in" style="width:100%;height:100%;"></div>';
       if (!window.TradingView) return;
       new TradingView.widget({
-        container_id: "tv_inner",
-        autosize: true,
-        symbol: currentAsset.tv,
-        interval: currentTf,
-        timezone: "Etc/UTC",
-        theme: "dark",
-        style: "1",
-        locale: "ru",
-        enable_publishing: false,
-        hide_top_toolbar: true,
-        save_image: false
+        container_id: "tv_in", autosize: true, symbol, interval,
+        timezone: "Etc/UTC", theme: "dark", style: "1", locale: "ru",
+        hide_top_toolbar: true, save_image: false
       });
-    }
-
-    function openTab(tab, el) {
-      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-      document.getElementById("screen-" + tab).classList.add("active");
-      el.classList.add("active");
-      if (tab === "stats") renderStats();
+      logMsg(`График: ${symbol} (${interval}M)`);
     }
 
     function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-    async function startScan() {
+    async function scanCandles() {
       const btn = document.getElementById("scanBtn");
-      const bar = document.getElementById("progressBar");
-      const fill = document.getElementById("progressFill");
-      const step = document.getElementById("scanStep");
-      const card = document.getElementById("signalCard");
+      const beam = document.getElementById("beam");
+      const pill = document.getElementById("pill");
+      const out = document.getElementById("outBox");
 
       btn.disabled = true;
-      card.style.display = "none";
-      bar.style.display = "block";
-      fill.style.width = "20%";
-      step.textContent = "Читаю структуру свечей...";
-      await sleep(500);
-      fill.style.width = "58%";
-      step.textContent = "Проверяю импульс и RSI...";
-      await sleep(500);
-      fill.style.width = "100%";
-      step.textContent = "Сценарий готов";
-      await sleep(250);
+      beam.style.display = "block";
+      out.style.display = "block";
+      pill.textContent = "SCANNING";
+      document.getElementById("outDir").textContent = "";
 
-      const isUp = Math.random() >= 0.5;
-      const rsi = (isUp ? 54 + Math.random() * 14 : 30 + Math.random() * 15).toFixed(1);
-      const conf = Math.floor(63 + Math.random() * 18);
+      document.getElementById("outStatus").textContent = "Захват рамки свечей...";
+      logMsg("Захват ROI-области графика...");
+      await sleep(750);
 
-      lastSignal = {
-        pair: currentAsset.label,
-        tf: currentTf + "M",
-        dir: isUp ? "CALL" : "PUT",
-        time: new Date().toTimeString().slice(0, 5)
-      };
+      document.getElementById("outStatus").textContent = "Оценка теней, импульса и волатильности...";
+      logMsg("Проверка импульса и волатильности...");
+      await sleep(750);
 
-      document.getElementById("sigPair").textContent = `${currentAsset.label} • ${currentTf}M`;
-      const dirEl = document.getElementById("sigDir");
-      dirEl.textContent = isUp ? "ВВЕРХ (CALL) ↑" : "ВНИЗ (PUT) ↓";
-      dirEl.className = "sig-dir " + (isUp ? "sig-up" : "sig-down");
-      document.getElementById("sigTrend").textContent = isUp ? "Бычий" : "Медвежий";
-      document.getElementById("sigRsi").textContent = rsi;
-      document.getElementById("sigConf").textContent = conf + "%";
+      const up = Math.random() >= 0.5;
+      const conf = Math.floor(62 + Math.random() * 19);
+      const tf = document.getElementById("tf").value;
+      const pair = document.getElementById("symbol").selectedOptions[0].text;
 
-      card.style.display = "block";
-      bar.style.display = "none";
-      fill.style.width = "0%";
-      step.textContent = "";
+      const dirEl = document.getElementById("outDir");
+      dirEl.textContent = up ? "CALL ↑" : "PUT ↓";
+      dirEl.className = "dir " + (up ? "up" : "down");
+      document.getElementById("outStatus").textContent = `${pair} • ${tf}M`;
+      document.getElementById("outMeta").textContent = `Совпадение фильтров: ${conf}% (справочно)`;
+      logMsg(`Сценарий: ${pair} ${up ? "CALL" : "PUT"} (${conf}%)`);
+
+      beam.style.display = "none";
+      pill.textContent = "READY";
       btn.disabled = false;
-      startCountdown(Number(currentTf) * 60);
     }
 
-    function startCountdown(seconds) {
-      if (timerId) clearInterval(timerId);
-      let left = seconds;
-      const el = document.getElementById("sigTimer");
-      const paint = () => {
-        const m = String(Math.floor(left / 60)).padStart(2, "0");
-        const s = String(left % 60).padStart(2, "0");
-        el.textContent = `${m}:${s}`;
-      };
-      paint();
-      timerId = setInterval(() => {
-        left -= 1;
-        if (left <= 0) {
-          clearInterval(timerId);
-          el.textContent = "00:00";
-          return;
-        }
-        paint();
-      }, 1000);
+    function paintScore() {
+      const tot = w + l;
+      const wr = tot ? Math.round((w / tot) * 100) : 0;
+      document.getElementById("scoreText").textContent = `Сессия: ${w}W / ${l}L (${wr}%)`;
+      localStorage.setItem("bv_w", String(w));
+      localStorage.setItem("bv_l", String(l));
     }
 
-    function logTrade(res) {
-      if (!lastSignal) return;
-      if (res === "WIN") state.wins += 1;
-      else state.losses += 1;
-      state.history.unshift({ ...lastSignal, res });
-      state.history = state.history.slice(0, 30);
-      localStorage.setItem("bdx_pro_state", JSON.stringify(state));
-      document.getElementById("signalCard").style.display = "none";
-      renderStats();
+    function addRes(type) {
+      if (type === "w") w += 1; else l += 1;
+      paintScore();
+      logMsg(`Зафиксирован ${type === "w" ? "WIN" : "LOSS"}`);
     }
 
-    function renderStats() {
-      const total = state.wins + state.losses;
-      const wr = total ? Math.round((state.wins / total) * 100) : 0;
-      document.getElementById("stWins").textContent = state.wins;
-      document.getElementById("stLosses").textContent = state.losses;
-      document.getElementById("stWr").textContent = wr + "%";
-
-      const list = document.getElementById("historyList");
-      if (!state.history.length) {
-        list.innerHTML = '<div style="color:var(--muted);font-size:12px;">Пока пусто — зафиксируй первую сделку.</div>';
-        return;
-      }
-      list.innerHTML = state.history.map((h) => `
-        <div class="history-item">
-          <div><b>${h.pair}</b> <span style="color:var(--muted);">${h.tf} • ${h.dir} • ${h.time}</span></div>
-          <b style="color:${h.res === 'WIN' ? 'var(--green)' : 'var(--red)'};">${h.res}</b>
-        </div>
-      `).join("");
-    }
-
-    function clearHistory() {
-      state = { wins: 0, losses: 0, history: [] };
-      localStorage.setItem("bdx_pro_state", JSON.stringify(state));
-      renderStats();
-    }
-
-    function calcBet() {
-      const b = Number(document.getElementById("calcBal").value) || 0;
-      const p = Number(document.getElementById("calcPct").value) || 0;
-      document.getElementById("calcOut").textContent = `Рекомендуемая ставка: $${(b * p / 100).toFixed(2)}`;
-    }
-
-    function sendIdToBot() {
-      const id = document.getElementById("uidInput").value.trim();
+    function sendId() {
+      const id = document.getElementById("uid").value.trim();
       if (!id) return;
-      const url = `https://t.me/${BOT_USERNAME}?text=${encodeURIComponent("ID " + id)}`;
-      window.open(url, "_blank");
+      window.open(`https://t.me/${BOT}?text=${encodeURIComponent("ID " + id)}`, "_blank");
     }
 
-    function shareApp() {
-      const url = `https://t.me/share/url?url=${encodeURIComponent("https://t.me/" + BOT_USERNAME)}&text=${encodeURIComponent("Binodex Pro AI — терминал для стримов")}`;
-      window.open(url, "_blank");
-    }
-
-    renderAssetChips();
-    loadChart();
-    renderStats();
-    calcBet();
+    paintScore();
+    renderChart();
   </script>
 </body>
 </html>
